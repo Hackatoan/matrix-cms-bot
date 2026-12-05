@@ -205,6 +205,21 @@ async def add_mushroom_photo(session: aiohttp.ClientSession, image_data: bytes, 
                       f"cms: add mushroom photo '{title}'")
     return gh_path
 
+def format_recent_mushrooms(entries: list, n: int) -> str:
+    if not entries:
+        return "📭 No mushroom photos published yet."
+    shown = entries[:n]
+    lines = [f"🍄 Latest {len(shown)} of {len(entries)} mushroom photo(s):", ""]
+    for e in shown:
+        meta = e.get("meta", "")
+        suffix = f" — {meta}" if meta else ""
+        lines.append(f"• {e.get('title', '(untitled)')} (`{e.get('image', '?')}`){suffix}")
+    return "\n".join(lines)
+
+async def list_recent_mushrooms(session: aiohttp.ClientSession, n: int) -> str:
+    src, _sha = await gh_get_file(session, "public/mushrooms-data.js")
+    return format_recent_mushrooms(parse_mushrooms(src), n)
+
 # ── Matrix download helper ───────────────────────────────────────────────────
 async def download_mxc(session: aiohttp.ClientSession, client: AsyncClient, mxc_url: str) -> bytes:
     # mxc://server/media_id  ->  /_matrix/media/v3/download/server/media_id
@@ -240,6 +255,7 @@ HELP_TEXT = """\
   !blog <title>     Start a new blog post (sends next message as body)
   !mushroom [title] Add a mushroom photo (send image/file next)
   !recent [n]       List the latest n blog posts (default 5, max 20)
+  !mushrooms [n]    List the latest n mushroom photos (default 5, max 20)
   !status           Show bot status
   !help             This message
 """
@@ -295,6 +311,18 @@ async def on_text(room, event: RoomMessageText, client: AsyncClient, http_sessio
         except Exception as e:
             log.error(f"Listing recent posts failed: {e}")
             await send(client, room_id, "❌ Couldn't fetch recent posts. Please try again later.")
+
+    # Must come before the `!mushroom` branch, which matches by prefix.
+    elif text.lower() == "!mushrooms" or text.lower().startswith("!mushrooms "):
+        n = parse_recent_count(text)
+        if n is None:
+            await send(client, room_id, f"Usage: `!mushrooms [n]` (n = 1–{RECENT_MAX})")
+            return
+        try:
+            await send(client, room_id, await list_recent_mushrooms(http_session, n))
+        except Exception as e:
+            log.error(f"Listing recent mushrooms failed: {e}")
+            await send(client, room_id, "❌ Couldn't fetch recent mushroom photos. Please try again later.")
 
     elif text.lower().startswith("!blog "):
         title = text[6:].strip()
