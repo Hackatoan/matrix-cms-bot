@@ -12,6 +12,7 @@ DM the bot text or images and it publishes them to a static site — a lightweig
 
 - Publish blog posts and photos via Matrix DM
 - `!recent [n]` lists the latest published blog posts (default 5, max 20)
+- `!mushrooms [n]` lists the latest mushroom photos (default 5, max 20)
 - Generates/updates a static site
 - Simple, self-hosted workflow
 
